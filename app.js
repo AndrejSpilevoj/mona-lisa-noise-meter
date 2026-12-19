@@ -43,6 +43,8 @@ function loadArt(key,writeURL=true){
  canvas.setAttribute("aria-label",art.title+", by "+art.artist);
  $("art-title").textContent=art.title;$("art-artist").textContent=art.artist.toUpperCase();$("art-source").href=art.source;
  document.title=art.title+" · The Listening Gallery";
+ $("heading").textContent=chosen==="adam"?"Can you keep the fresco quiet?":"Can you keep her smiling?";
+ $("art-intro").textContent=chosen==="adam"?"Watch the two outstretched fingers. They stay still while Adam and God raise their free hands to ask for quiet. The gallery never plays a sound.":"As the room gets louder, her smile fades. Once it’s too loud, she raises her free hand to ask for quiet. The gallery never plays a sound.";
  readyArt=false;patches=[];layers=null;shownSad=-2;shownGesture=-1;
  portrait.src=art.file;
 }
@@ -161,7 +163,7 @@ function drawAdam(t){
  const gx=821-247*t-33*arc,gy=130-17*t+42*arc;
  ctx.save();ctx.filter="blur(.7px)";
  armSegment(27,273,ax-3,ay+36,11,7,"#d4ad8e","#aa8166","#8b644f");
- armSegment(796,105,gx+7,gy+43,14,9,"#d1cbc8","#aaa4a4","#8c8182");
+ armSegment(700+96*(1-t),111,gx+7,gy+43,13,8,"#c0b9ba","#9f999e","#81787d");
  ctx.restore();
  for(const [x,y,scale,flip,angle] of [
   [ax,ay,.28+.075*t,false,1.3*(1-t)],

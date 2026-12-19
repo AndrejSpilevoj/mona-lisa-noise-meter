@@ -7,3 +7,11 @@ main{width:min(1080px,90%);margin:0 auto;display:grid;grid-template-columns:1.1f
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 12px}button,select{font:inherit}button{padding:9px 13px;background:#e5c688;color:#221c13;border:1px solid #e5c688;border-radius:3px;cursor:pointer;font-size:.83rem;font-weight:650}button:hover{filter:brightness(1.13)}button:disabled,select:disabled{opacity:.55;cursor:wait}button.secondary,.textbtn{background:transparent;color:var(--gold);border-color:#9c865b}.textbtn{padding:4px 8px;margin-top:7px}button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:3px}
 #live,#sim{margin:12px 0 0}label{display:block;color:var(--ink);font-size:.81rem}select{display:block;max-width:100%;width:100%;padding:5px;background:#222b23;color:var(--ink);border:1px solid var(--line);border-radius:3px}input[type=range]{width:100%;accent-color:var(--gold)}#message,details p{font-size:.78rem;color:var(--muted);margin:10px 0}details{border-top:1px solid #e5c68838;padding-top:10px;margin-top:13px;font-size:.85rem}summary{cursor:pointer;color:var(--gold)}
 @media(max-width:700px){main{grid-template-columns:1fr;gap:23px;padding:24px 0}.picture{width:min(70%,245px)}.placard{margin-top:11px}.console h1 br{display:none}header,footer{padding:15px 0}.edition{white-space:nowrap}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* A wall-sized fresco gets room to breathe; the portrait keeps its tall frame. */
+#artwork{margin:.25rem 0 1.15rem;max-width:23rem}
+canvas#portrait{aspect-ratio:auto;background:#29251d}
+body[data-art="adam"] main{width:min(1200px,93%);grid-template-columns:1.55fr 1fr;gap:clamp(22px,4vw,70px)}
+body[data-art="adam"] .picture{width:min(100%,760px)}
+body[data-art="adam"] .frame{padding:clamp(10px,2.1vw,22px)}
+@media(max-width:850px){body[data-art="adam"] main{grid-template-columns:1fr}body[data-art="adam"] .picture{width:100%}}

@@ -1,15 +1,12 @@
 # The Listening Gallery
-A classroom noise meter disguised as Leonardo da Vinci’s Mona Lisa in a gold frame.
 
-Open the site over HTTPS on GitHub Pages, or run `python3 -m http.server 8000` in this folder and open `http://localhost:8000`. Use a current Chrome, Edge, Firefox or Safari; microphone permissions may be restricted by school devices. No installation, services or API keys. The project is static.
+A silent classroom noise meter with two public-domain paintings: **Mona Lisa** and **The Creation of Adam**. Use **Painting** to switch. In both scenes, the main gesture stays fixed and the other hand moves only above the selected noise threshold. At maximum noise, the page displays **Shhh…** without sound.
 
-1. Click **Start microphone** and allow access. For USB, connect your mic and select it from the input list.
-2. Keep the room quiet during the ten-second calibration.
-3. A clap should not change the painting. Keep the room above the threshold for three seconds and the expression starts to change. It gradually recovers when the noise subsides.
-4. Use **Try without a mic** to demonstrate the same behavior with the slider. Above halfway she begins raising a finger; hold it at 100% to hear a single soft shush. Lower the slider before trying again. Change the microphone threshold in **Classroom experiment**. The whisper is synthesized on the device.
+## Try it
 
-The page measures relative loudness from short live sample windows with the Web Audio API. It does not record, transmit or store audio, use speech recognition, or identify who made a sound. The meter is not a calibrated sound pressure meter. Check with the teacher before using the microphone in class. Stop the microphone with the button when done.
+- Open the [live gallery](https://andrejspilevoj.github.io/mona-lisa-noise-meter/) and use **Try without a mic** to test the gesture. Move the slider slowly above the threshold and lower it again.
+- To use a real mic, use **Start microphone** and allow access. Keep the room quiet for the 10-second calibration. Select a built-in or USB input from the device menu. Short spikes are ignored; the room must stay loud for three seconds.
+- The analyser measures relative loudness locally. There are no audio outputs, recordings, uploads, or transcripts. The numbers are not calibrated decibels. Confirm use with the teacher first.
+- To run offline locally, serve this folder with `python3 -m http.server 8000` and open `http://localhost:8000`.
 
-Shushing pose: a digitally generated variant of the public-domain original.
-
-Artwork: Leonardo da Vinci, Mona Lisa, [public domain via Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Mona_Lisa.jpg).
+Paintings: [Mona Lisa, Leonardo da Vinci](https://commons.wikimedia.org/wiki/File:Mona_Lisa.jpg) and [The Creation of Adam, Michelangelo](https://commons.wikimedia.org/wiki/File:The_Creation_of_Adam.jpg), both public domain. The alternate gesture uses an original generative repaint and composited hand animation.

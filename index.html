@@ -5,7 +5,7 @@
 <title>Mona Lisa · The Listening Gallery</title>
 <meta name="description" content="A classroom noise meter disguised as a painting in a gallery. No audio is recorded or sent.">
 <link rel="stylesheet" href="style.css">
-<script src="app.js?v=shush4" defer></script>
+<script src="app.js?v=silent5" defer></script>
 </head>
 <body>
 <header><span>THE LISTENING GALLERY</span><span class="edition">EXHIBIT Nº 01</span></header>
@@ -13,13 +13,14 @@
 <section class="stage" aria-label="Gallery wall">
  <div class="picture">
   <div class="frame"><div class="liner"><canvas id="portrait" width="500" height="756" role="img" aria-label="Mona Lisa, by Leonardo da Vinci"></canvas></div></div>
-  <div class="placard"><em>Mona Lisa</em><span>LEONARDO DA VINCI</span></div>
+  <div class="placard"><em id="art-title">Mona Lisa</em><span id="art-artist">LEONARDO DA VINCI</span></div>
  </div>
 </section>
 <section class="console" aria-labelledby="heading">
- <p class="eyebrow">AN INTERACTIVE PORTRAIT</p>
+ <p class="eyebrow">A SILENT CLASSROOM NOISE METER</p>
+ <label for="artwork">Painting</label><select id="artwork"><option value="mona">Mona Lisa</option><option value="adam">The Creation of Adam</option></select>
  <h1>Can you keep<br>her smiling?</h1>
- <p class="intro">In a quiet room she smiles. As the room gets louder, her smile fades and she raises a finger. At full noise, she whispers “shhh.” Give her a moment of quiet and her smile returns.</p>
+ <p class="intro">In a quiet room she smiles. As the room gets louder, her smile fades. Once it’s too loud, she raises her free hand to ask for quiet. The gallery never plays a sound.</p>
  <div class="meterhead"><span>ROOM NOISE</span><strong id="levelLabel">Waiting to start</strong></div>
  <div id="meter" role="meter" aria-label="Relative room noise" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
  <div class="ticks" aria-hidden="true"><span>Quiet</span><span>Busy</span><span>Loud</span></div>
@@ -30,5 +31,5 @@
  <details><summary>Classroom experiment</summary><p>Start while the room is quiet and let the 10-second calibration finish. Clap once, then try five seconds of chatter. Which one changes the portrait? How long does it take to smile again? Keep the mic in the same spot for each test.</p><label for="threshold">Noise threshold <output id="thresholdValue">60%</output></label><input id="threshold" type="range" min="30" max="85" value="60"><p>The scale is relative to this microphone and room, not measured decibels.</p></details>
 </section>
 </main>
-<footer><span>ART MEETS ACOUSTICS</span><a href="https://commons.wikimedia.org/wiki/File:Mona_Lisa.jpg">Public-domain artwork source</a></footer>
+<footer><span>ART MEETS ACOUSTICS</span><a id="art-source" href="https://commons.wikimedia.org/wiki/File:Mona_Lisa.jpg">Public-domain artwork source</a></footer>
 </body></html>

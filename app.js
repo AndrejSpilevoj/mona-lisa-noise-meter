@@ -1,41 +1,60 @@
 "use strict";
 const $=id=>document.getElementById(id), clamp=(n,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
 const canvas=$("portrait"), ctx=canvas.getContext("2d",{willReadFrequently:true});
-const portrait=new Image(), hushPortrait=new Image();
-let patches=[], armLayer=null, lapLayer=null, lastGesture=0;
-const smooth=(a,b,x)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u);};
-function makeLayer(drawMask,blur){
- const sheet=document.createElement("canvas"),mask=document.createElement("canvas");
- sheet.width=mask.width=canvas.width;sheet.height=mask.height=canvas.height;
- const layer=sheet.getContext("2d"),m=mask.getContext("2d");
- m.filter="blur("+blur+"px)";m.scale(canvas.width/450,canvas.height/680);
- drawMask(m);m.fill();
- layer.drawImage(hushPortrait,0,0,sheet.width,sheet.height);
- layer.globalCompositeOperation="destination-in";layer.drawImage(mask,0,0);
- return sheet;
-}
-hushPortrait.onload=()=>{
- armLayer=makeLayer(m=>{
-  m.beginPath();m.moveTo(194,204);
-  m.bezierCurveTo(202,204,202,214,199,230);
-  m.lineTo(195,249);
-  m.bezierCurveTo(201,247,218,254,223,269);
-  m.bezierCurveTo(225,284,211,300,200,311);
-  m.bezierCurveTo(189,327,180,339,171,354);
-  m.bezierCurveTo(160,396,136,455,111,491);
-  m.bezierCurveTo(91,520,46,523,26,500);
-  m.bezierCurveTo(10,481,22,445,34,425);
-  m.bezierCurveTo(54,392,83,359,110,341);
-  m.bezierCurveTo(128,327,141,318,146,304);
-  m.bezierCurveTo(153,277,174,257,178,244);
-  m.bezierCurveTo(185,226,187,207,194,204);m.closePath();
- },1.3);
- lapLayer=makeLayer(m=>{m.beginPath();m.ellipse(196,555,149,77,0,0,2*Math.PI);},15);
+const portrait=new Image(), alternate=new Image();
+let handSprite=null;
+let patches=[], chosen="mona", readyArt=false, layers=null, shownSad=-2, shownGesture=-1;
+const easing=x=>{const u=clamp(x);return u*u*(3-2*u);};
+const quietArt={
+ mona:{file:"mona-lisa.jpg",w:500,h:756,title:"Mona Lisa",artist:"Leonardo da Vinci",source:"https://commons.wikimedia.org/wiki/File:Mona_Lisa.jpg"},
+ adam:{file:"creation-of-adam.webp",w:1000,h:459,title:"The Creation of Adam",artist:"Michelangelo",source:"https://commons.wikimedia.org/wiki/File:The_Creation_of_Adam.jpg"}
 };
-hushPortrait.src="mona-lisa-shush.webp";
+function imageLayer(im, trace, feather=0){
+ const out=document.createElement("canvas"),mask=document.createElement("canvas");
+ out.width=mask.width=canvas.width;out.height=mask.height=canvas.height;
+ const d=out.getContext("2d"),m=mask.getContext("2d");
+ if(feather)m.filter="blur("+feather+"px)";
+ m.beginPath();trace(m);m.fill();
+ d.drawImage(im,0,0,out.width,out.height);d.globalCompositeOperation="destination-in";d.drawImage(mask,0,0);
+ return out;
+}
+function makeMona(){
+ const moving=imageLayer(alternate,g=>{
+  g.moveTo(218,228);g.bezierCurveTo(226,223,227,234,228,243);g.bezierCurveTo(232,258,233,272,237,281);
+  g.bezierCurveTo(251,295,250,312,252,333);g.bezierCurveTo(262,364,288,374,306,414);
+  g.bezierCurveTo(336,446,364,476,383,508);g.bezierCurveTo(420,549,395,591,364,586);
+  g.bezierCurveTo(332,581,311,548,291,521);g.bezierCurveTo(263,490,236,448,232,414);
+  g.bezierCurveTo(228,385,220,364,211,344);g.bezierCurveTo(197,346,180,329,189,304);
+  g.bezierCurveTo(191,288,207,281,220,280);g.bezierCurveTo(219,265,215,249,214,238);g.closePath();
+ },1.3);
+ const plate=imageLayer(alternate,g=>{g.ellipse(227,645,163,65,0,0,Math.PI*2);},13);
+ const fixed=imageLayer(portrait,g=>{
+  g.moveTo(74,552);g.bezierCurveTo(116,546,132,549,157,558);g.bezierCurveTo(192,559,218,575,239,588);
+  g.bezierCurveTo(264,601,292,618,294,637);g.bezierCurveTo(293,653,281,675,258,676);
+  g.bezierCurveTo(225,667,191,644,162,634);g.bezierCurveTo(138,631,112,615,85,597);g.closePath();
+ },1.2);
+ return {moving,plate,fixed};
+}
+function loadArt(key,writeURL=true){
+ chosen=key==="adam"?"adam":"mona";
+ if(writeURL){const url=new URL(location.href);if(chosen==="adam")url.searchParams.set("painting","adam");else url.searchParams.delete("painting");history.replaceState(null,"",url);}
+ $("artwork").value=chosen;document.body.dataset.art=chosen;
+ const art=quietArt[chosen];canvas.width=art.w;canvas.height=art.h;
+ canvas.setAttribute("aria-label",art.title+", by "+art.artist);
+ $("art-title").textContent=art.title;$("art-artist").textContent=art.artist.toUpperCase();$("art-source").href=art.source;
+ document.title=art.title+" · The Listening Gallery";
+ readyArt=false;patches=[];layers=null;shownSad=-2;shownGesture=-1;
+ portrait.src=art.file;
+}
+alternate.onload=()=>{handSprite=makeFrescoHand();if(chosen==="mona"&&readyArt)layers=makeMona();shownGesture=-1;render();};
+alternate.src="mona-lisa-other-hand.webp";
+
 const bell=(n,w)=>Math.abs(n)<w?(1+Math.cos(Math.PI*n/w))/2:0;
 portrait.onload=()=>{
+ readyArt=true;
  ctx.drawImage(portrait,0,0,canvas.width,canvas.height);
+ if(chosen==="adam"){shownGesture=-1;render();return;}
+ if(alternate.complete&&alternate.naturalWidth)layers=makeMona();
  // Move the closed lips as one continuous curve. Feather both axes into the
  // surrounding paint, preserving the original nose, lip seam and facial asymmetry.
  for(const [x,y,w,h,warp] of [
@@ -53,13 +72,10 @@ portrait.onload=()=>{
   }
   patches.push({w,h,x,y,shiftX,shiftY,src:ctx.getImageData(x,y,w,h),out:ctx.createImageData(w,h)});
  }
- face(0);
+ shownGesture=-1;render();
 };
 portrait.onerror=()=>{$("message").textContent="The portrait could not load. Check that mona-lisa.jpg is next to this page.";};
-portrait.src="mona-lisa.jpg";
-function face(mood,gesture=0){
- if((gesture>0||lastGesture>0)&&portrait.naturalWidth) ctx.drawImage(portrait,0,0,canvas.width,canvas.height);
- lastGesture=gesture;
+function face(mood){
  for(const {x,y,w,h,shiftX,shiftY,src,out} of patches){
   const a=src.data,b=out.data;
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
@@ -74,54 +90,91 @@ function face(mood,gesture=0){
   }
   ctx.putImageData(out,x,y);
  }
- if(gesture<=0||!armLayer)return;
- const finalBlend=smooth(.82,1,gesture);
- ctx.save();
- ctx.globalAlpha=smooth(0,.35,gesture);ctx.drawImage(lapLayer,0,0);
- const angle=(1-gesture)*1.02;
- ctx.save();
- ctx.translate(95,530);ctx.rotate(angle);ctx.translate(-95,-530);
- ctx.globalAlpha=smooth(0,.25,gesture);ctx.drawImage(armLayer,0,0);
- ctx.restore();
- ctx.globalAlpha=finalBlend;ctx.drawImage(hushPortrait,0,0,canvas.width,canvas.height);
- ctx.restore();
 }
 let mode="idle", ac=null, stream=null, source=null, analyser=null, samples=null;
 let base=-65, calibration=null, level=0, sad=0, noisy=0, quiet=0, engaged=false, rendered=-1;
 let generation=0, busy=false, frameId=0, last=0;
-let hand=0,drawnHand=-1,whispered=false,demoAudio=null;
-function prepareDemoAudio(){
- const A=window.AudioContext||window.webkitAudioContext;
- if(!A)return;
- try{demoAudio=new A();demoAudio.resume().catch(()=>{});}catch{}
+let gesture=0;
+function drawArtwork(mood,amount){
+ if(!readyArt)return;
+ ctx.drawImage(portrait,0,0,canvas.width,canvas.height);
+ if(chosen==="mona"){
+  face(mood);
+  if(amount<=0||!layers)return;
+  ctx.drawImage(layers.plate,0,0);
+  // One opaque limb on a rotating pivot. No frame or portrait dissolves.
+  ctx.save();ctx.translate(380,550);ctx.rotate(-1.48*(1-amount));ctx.scale(.75+.25*amount,.75+.25*amount);ctx.translate(-380,-550);
+  ctx.drawImage(layers.moving,0,0);ctx.restore();
+  ctx.drawImage(layers.fixed,0,0);
+ }else if(amount>0&&handSprite){
+  drawAdam(amount);
+ }
 }
-function whisper(){
- const engine=mode==="demo"?demoAudio:ac;
- if(!engine||engine.state!=="running"||!armLayer)return;
- try{
-  const time=engine.currentTime,duration=.78;
-  const buf=engine.createBuffer(1,Math.floor(engine.sampleRate*duration),engine.sampleRate);
-  const a=buf.getChannelData(0);let prev=0;
-  for(let i=0;i<a.length;i++){prev=.34*prev+.66*(Math.random()*2-1);a[i]=prev;}
-  const noise=engine.createBufferSource(), tone=engine.createBiquadFilter(), volume=engine.createGain();
-  noise.buffer=buf;tone.type="bandpass";tone.frequency.value=2750;tone.Q.value=.7;
-  volume.gain.setValueAtTime(0,time);
-  volume.gain.linearRampToValueAtTime(.13,time+.12);
-  volume.gain.exponentialRampToValueAtTime(.0001,time+duration);
-  noise.connect(tone).connect(volume).connect(engine.destination);
-  noise.onended=()=>{noise.disconnect();tone.disconnect();volume.disconnect();};noise.start();
- }catch{}
+function render(){
+ if(!readyArt)return;
+ if(Math.abs(sad-shownSad)>.004||Math.abs(gesture-shownGesture)>.002||gesture!==shownGesture&&(gesture===0||gesture===1)){
+  drawArtwork(sad,gesture);shownSad=sad;shownGesture=gesture;
+ }
 }
-function updateHand(input,dt,armed){
- const aim=armed?smooth(.52,1,input):0;
- hand+=(aim-hand)*(1-Math.exp(-dt/.22));
- if (hand<.004&&aim===0) hand=0;
- if (hand>.998&&aim===1) hand=1;
- if(input<.82)whispered=false;
- const shushing=armed&&input>=.999&&hand>=.92&&Boolean(armLayer);
- if(shushing&&!whispered){whispered=true;whisper();}
- return shushing;
+function rise(value,dt,armed){
+ const limit=+$("threshold").value/100;
+ const target=armed?easing((value-limit)/(1-limit)):0;
+ gesture+=(target-gesture)*(1-Math.exp(-dt/.24));
+ if(target===0&&gesture<.003)gesture=0;
+ if(target===1&&gesture>.997)gesture=1;
 }
+
+// For the fresco the reaching hands never move. Articulated alternate limbs
+// follow arcs from the two spare elbows, using a painted hand cutout.
+function makeFrescoHand(){
+ const out=document.createElement("canvas");out.width=75;out.height=154;
+ const g=out.getContext("2d");g.translate(-183,-224);
+ g.filter="blur(.6px)";
+ g.beginPath();g.moveTo(218,228);g.bezierCurveTo(226,223,227,234,228,243);
+ g.bezierCurveTo(232,258,233,272,237,281);g.bezierCurveTo(251,295,250,312,252,333);
+ g.bezierCurveTo(252,345,256,355,257,364);g.lineTo(235,375);g.bezierCurveTo(224,370,221,359,211,344);
+ g.bezierCurveTo(197,346,180,329,189,304);g.bezierCurveTo(191,288,207,281,220,280);
+ g.bezierCurveTo(219,265,215,249,214,238);g.closePath();g.fill();
+ g.globalCompositeOperation="source-in";g.filter="none";g.drawImage(alternate,0,0,500,756);return out;
+}
+function coverHand(cx,cy,rx,ry,sx,sy){
+ ctx.save();ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);ctx.clip();
+ ctx.drawImage(portrait,sx-rx,sy-ry,rx*2,ry*2,cx-rx,cy-ry,rx*2,ry*2);ctx.restore();
+}
+function armSegment(x0,y0,x1,y1,w0,w1,light,shade,edge){
+ const dx=x1-x0,dy=y1-y0,n=Math.hypot(dx,dy)||1,nx=dy/n,ny=-dx/n;
+ const g=ctx.createLinearGradient(x0+nx*w0,y0+ny*w0,x0-nx*w0,y0-ny*w0);
+ g.addColorStop(0,edge);g.addColorStop(.28,light);g.addColorStop(.66,shade);g.addColorStop(1,edge);
+ ctx.beginPath();ctx.moveTo(x0+nx*w0,y0+ny*w0);
+ ctx.quadraticCurveTo(x0+dx*.53+nx*(w1+3),y0+dy*.53+ny*(w1+3),x1+nx*w1,y1+ny*w1);
+ ctx.lineTo(x1-nx*w1,y1-ny*w1);
+ ctx.quadraticCurveTo(x0+dx*.55-nx*(w1+1),y0+dy*.55-ny*(w1+1),x0-nx*w0,y0-ny*w0);
+ ctx.quadraticCurveTo(x0-dx*.09,y0-dy*.09,x0+nx*w0,y0+ny*w0);ctx.fillStyle=g;ctx.fill();
+}
+function drawAdam(t){
+ // These two small cutouts replace only the old spare hands; the artwork
+ // around the original near-touch in the middle stays on top, unchanged.
+ coverHand(29,319,25,24,29,359);
+ coverHand(815,127,11,19,850,113);
+ const arc=Math.sin(t*Math.PI);
+ const ax=38+94*t+18*arc,ay=308-119*t-19*arc;
+ const gx=821-247*t-33*arc,gy=130-17*t+42*arc;
+ ctx.save();ctx.filter="blur(.7px)";
+ armSegment(27,273,ax-3,ay+36,11,7,"#d4ad8e","#aa8166","#8b644f");
+ armSegment(796,105,gx+7,gy+43,14,9,"#d1cbc8","#aaa4a4","#8c8182");
+ ctx.restore();
+ for(const [x,y,scale,flip,angle] of [
+  [ax,ay,.28+.075*t,false,1.3*(1-t)],
+  [gx,gy,.29+.065*t,true,-1.13*(1-t)]
+ ]){
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(flip?-scale:scale,scale);
+  if("filter" in ctx)ctx.filter=flip?"saturate(.6) brightness(1.13)":"saturate(.53) brightness(1.25)";
+  ctx.drawImage(handSprite,-35,-5);ctx.restore();
+ }
+ // Protect the iconic centre exactly, independently of animated layers.
+ ctx.drawImage(portrait,232,174,320,77,232,174,320,77);
+}
+
 const privacy="Audio stays on this device. Nothing is recorded, uploaded, or stored.";
 function release(){
  cancelAnimationFrame(frameId);
@@ -129,11 +182,10 @@ function release(){
  if(analyser)analyser.disconnect();
  if(stream)for(const track of stream.getTracks())track.stop();
  if(ac&&ac.state!=="closed")ac.close().catch(()=>{});
- if(demoAudio&&demoAudio.state!=="closed")demoAudio.close().catch(()=>{});
- demoAudio=null;ac=stream=source=analyser=samples=null; calibration=null;
+ ac=stream=source=analyser=samples=null; calibration=null;
 }
 function reset(){
- ++generation; release(); mode="idle"; busy=false; level=sad=noisy=quiet=hand=0; engaged=whispered=false;
+ ++generation; release(); mode="idle"; busy=false; level=sad=noisy=quiet=gesture=0; engaged=false;
  $("start").disabled=false;$("start").textContent="Start microphone";
  $("demo").textContent="Try without a mic";$("sim").hidden=$("live").hidden=true;
  $("message").textContent=privacy; paint("Waiting to start");
@@ -142,13 +194,11 @@ function paint(label){
  const n=Math.round(level*100);
  $("fill").style.width=n+"%";$("meter").setAttribute("aria-valuenow",n);
  $("meter").setAttribute("aria-valuetext",label);$("levelLabel").textContent=label;
- if(Math.abs(sad-rendered)>.004 || sad===0&&rendered!==0 || Math.abs(hand-drawnHand)>.003 || hand!==drawnHand&&(hand===0||hand===1)){
-  face(sad,hand);rendered=sad;drawnHand=hand;
- }
+ render();
 }
 function calibrate(){
  calibration={until:performance.now()+10000,values:[],second:null};
- level=sad=noisy=quiet=hand=0; engaged=whispered=false;
+ level=sad=noisy=quiet=gesture=0; engaged=false;
 }
 function step(t){
  if(mode==="idle")return;
@@ -160,9 +210,9 @@ function step(t){
   level+=(raw-level)*ease;
   const eased=raw*raw*(3-2*raw);
   sad+=((-.72+1.72*eased)-sad)*ease;
-  const mood=raw<.2?"Smiling":raw<.42?"Softer smile":raw<.61?"Neutral":raw<.81?"Starting to frown":"Frowning";
-  const shushing=updateHand(raw,dt,true);
-  paint((shushing?"Shhh…":mood)+" · "+Math.round(raw*100)+"%");
+  const mood=chosen==="adam"?(raw>=+$("threshold").value/100?"Too loud":"Quiet"):raw<.2?"Smiling":raw<.42?"Softer smile":raw<.61?"Neutral":raw<.81?"Starting to frown":"Frowning";
+  rise(raw,dt,true);
+  paint((raw===1&&gesture>.92?"Shhh…":mood)+" · "+Math.round(raw*100)+"%");
   frameId=requestAnimationFrame(step);return;
  }
  if(mode==="live"&&analyser){
@@ -183,8 +233,8 @@ function step(t){
  if(level>=threshold){noisy+=dt;quiet=0;if(noisy>=3)engaged=true;}
  else {noisy=0;quiet+=dt;if(quiet>=.7)engaged=false;}
  sad=clamp(sad+(engaged&&level>=threshold?dt/2.5:quiet>=.7?-dt/4.5:0));
- const shushing=updateHand(raw,dt,engaged&&level>=threshold);
- paint(shushing?"Shhh…":sad>.55?"Frowning":engaged?"Smile fading":level>=threshold?"Loud":level>.3?"Busy":"Quiet");
+ rise(raw,dt,engaged&&level>=threshold);
+ paint(gesture>.9?"Shhh…":engaged?"Too loud":level>=threshold?"Loud":level>.3?"Busy":"Quiet");
  frameId=requestAnimationFrame(step);
 }
 function tick(){last=performance.now();frameId=requestAnimationFrame(step);}
@@ -226,11 +276,13 @@ async function startMic(device=""){
 $("start").addEventListener("click",()=>mode==="live"||busy?reset():startMic());
 $("demo").addEventListener("click",()=>{
  if(mode==="demo"){reset();return;}
- reset();mode="demo";prepareDemoAudio();$("sim").hidden=false;$("demo").textContent="Exit demo";$("message").textContent="Demo mode: move the slider slowly. She raises her hand as it gets loud and whispers once at 100%. The microphone is off.";tick();
+ reset();mode="demo";$("sim").hidden=false;$("demo").textContent="Exit demo";$("message").textContent="Demo mode: raise the slider above the classroom threshold to see the gesture. Silent, with the microphone off.";tick();
 });
 $("mic").addEventListener("change",()=>startMic($("mic").value));
 $("calibrate").addEventListener("click",calibrate);
 $("threshold").addEventListener("input",()=>{$("thresholdValue").textContent=$("threshold").value+"%";});
+$("artwork").addEventListener("change",()=>loadArt($("artwork").value));
+loadArt(new URL(location.href).searchParams.get("painting"),false);
 navigator.mediaDevices?.addEventListener?.("devicechange",updateDevices);
 window.addEventListener("pagehide",reset);
 paint("Waiting to start");

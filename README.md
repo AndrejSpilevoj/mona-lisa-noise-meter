@@ -1,6 +1,6 @@
 # The Listening Gallery
 
-A silent classroom noise meter with two public-domain paintings: **Mona Lisa** and **The Creation of Adam**. Use **Painting** to switch. In both scenes, the main gesture stays fixed and the other hand moves only above the selected noise threshold. At maximum noise, the page displays **Shhh…** without sound.
+A silent classroom noise meter with two public-domain paintings: **Mona Lisa** and **The Creation of Adam**. Use **Painting** to switch. Mona Lisa’s free hand starts in the resting pose and rotates only above the selected noise threshold. The two sides of The Creation of Adam move apart as the room gets louder. Neither painting plays sound.
 
 ## Try it
 

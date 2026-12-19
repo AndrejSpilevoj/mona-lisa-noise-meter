@@ -138,11 +138,19 @@ function drawAdam(t){
   while(k<seamAnchors.length-2&&y>seamAnchors[k+1][0])k++;
   const [a,x]=seamAnchors[k],[b,next]=seamAnchors[k+1];
   const seam=Math.round(x+(next-x)*easing((y-a)/(b-a)));
-  const left=seam-2,right=seam+2;
+  // Widen the original sky texture above and below the hands, using a
+  // tighter corridor only where the two fingers almost meet.
+  const half=2+Math.round(40*Math.max(easing((185-y)/45),easing((y-224)/44)));
+  const left=seam-half,right=seam+half;
   const L=Math.round(left*scale),R=Math.round(right*scale+spread);
   ctx.drawImage(portrait,0,y,left,1,0,y,L,1);
   // Stretch only the empty plaster strip; the figures move as separate groups.
-  ctx.drawImage(portrait,left,y,right-left,1,L,y,R-L,1);
+  if(half<7&&y>=191&&y<=222){
+   // Sample nearby clear plaster at the near-touch instead of stretching
+   // a single dark pigment fleck horizontally between the fingertips.
+   const clearY=186;
+   ctx.drawImage(portrait,seam-1,clearY,5,1,L,y,R-L,1);
+  }else ctx.drawImage(portrait,left,y,right-left,1,L,y,R-L,1);
   ctx.drawImage(portrait,right,y,w-right,1,R,y,w-R,1);
  }
 }

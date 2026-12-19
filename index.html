@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mona Lisa · The Listening Gallery</title>
 <meta name="description" content="A classroom noise meter disguised as a painting in a gallery. No audio is recorded or sent.">
-<link rel="stylesheet" href="style.css?v=mona9">
-<script src="app.js?v=mona9" defer></script>
+<link rel="stylesheet" href="style.css?v=projector10">
+<script src="app.js?v=projector10" defer></script>
 </head>
 <body>
 <header><span>THE LISTENING GALLERY</span><span class="edition">EXHIBIT Nº 01</span></header>
@@ -13,7 +13,8 @@
 <section class="stage" aria-label="Gallery wall">
  <div class="picture">
   <div class="frame"><div class="liner"><canvas id="portrait" width="500" height="756" role="img" aria-label="Mona Lisa, by Leonardo da Vinci"></canvas></div></div>
-  <div class="placard"><em id="art-title">Mona Lisa</em><span id="art-artist">LEONARDO DA VINCI</span></div>
+   <button id="leave-presentation" type="button" class="leave-presentation" aria-label="Exit presentation">Exit presentation</button>
+ <div class="placard"><em id="art-title">Mona Lisa</em><span id="art-artist">LEONARDO DA VINCI</span></div>
  </div>
 </section>
 <section class="console" aria-labelledby="heading">
@@ -23,7 +24,7 @@
  <div class="meterhead"><span>ROOM NOISE</span><strong id="levelLabel">Waiting to start</strong></div>
  <div id="meter" role="meter" aria-label="Relative room noise" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
  <div class="ticks" aria-hidden="true"><span>Quiet</span><span>Busy</span><span>Loud</span></div>
- <div class="actions"><button id="start" type="button">Start microphone</button><button id="demo" class="secondary" type="button">Try without a mic</button></div>
+ <div class="actions"><button id="start" type="button">Start microphone</button><button id="demo" class="secondary" type="button">Try without a mic</button><button id="present" class="secondary" type="button">Present full screen</button></div>
  <div id="live" hidden><label for="mic">Microphone</label><select id="mic"><option value="">System default</option></select><button id="calibrate" class="textbtn" type="button">Recalibrate quiet room</button></div>
  <div id="sim" hidden><label for="slider">Simulated noise</label><input id="slider" type="range" min="0" max="100" value="12"></div>
  <p id="message" role="status">No audio is saved or sent. Only loudness is measured on this device.</p>

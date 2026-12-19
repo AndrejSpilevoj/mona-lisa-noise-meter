@@ -203,7 +203,7 @@ async function startMic(device=""){
   source=ac.createMediaStreamSource(stream);analyser=ac.createAnalyser();
   analyser.fftSize=2048;samples=new Float32Array(analyser.fftSize);source.connect(analyser);
   stream.getAudioTracks()[0].addEventListener("ended",()=>{
-   if(token!==generation)return;reset();$("message").textContent="The microphone disconnected. Reconnect it or select another input after restarting.";
+   if(token!==generation)return;reset();if(presenting)endPresentation();$("message").textContent="The microphone disconnected. Reconnect it or select another input after restarting.";
   });
   mode="live";busy=false;$("live").hidden=false;$("start").textContent="Stop microphone";$("mic").value="";
   calibrate();tick();void updateDevices();
@@ -212,6 +212,51 @@ async function startMic(device=""){
   reset();$("message").textContent=e.name==="NotAllowedError"?"Microphone permission was blocked. Allow it in your browser or try demo mode.":"Couldn’t open that microphone. Check the cable and sound settings, or try demo mode.";
  }
 }
+let presenting=false,nativePresented=false;
+function onFullScreen(){
+ const full=document.fullscreenElement||document.webkitFullscreenElement;
+ if(full&&presenting)nativePresented=true;
+ else if(!full&&presenting&&nativePresented)endPresentation(false);
+}
+function endPresentation(exitNative=true){
+ if(!presenting)return;
+ presenting=false;nativePresented=false;
+ document.body.classList.remove("presenting");
+ if(exitNative&&(document.fullscreenElement||document.webkitFullscreenElement)){
+  const leave=document.exitFullscreen||document.webkitExitFullscreen;
+  try{Promise.resolve(leave?.call(document)).catch(()=>{});}catch{}
+ }
+ $("present").focus();
+}
+function openPresentation(){
+ if(presenting)return;
+ const needMic=mode!=="live";
+ // Start the microphone from the same user gesture as the display request.
+ const microphone=needMic?startMic($("mic").value):Promise.resolve();
+ presenting=true;nativePresented=false;document.body.classList.add("presenting");
+ $("leave-presentation").focus();
+ const root=document.documentElement;
+ const go=root.requestFullscreen||root.webkitRequestFullscreen;
+ if(go){
+  try{Promise.resolve(go.call(root)).then(()=>{
+   if(presenting)onFullScreen();
+   else if(document.fullscreenElement||document.webkitFullscreenElement){
+    const leave=document.exitFullscreen||document.webkitExitFullscreen;
+    return leave?.call(document);
+   }
+  }).catch(()=>{});}catch{}
+ }
+ // A permission denial must leave the normal controls and error visible.
+ microphone.then(()=>{if(presenting&&mode!=="live")endPresentation();});
+}
+$("present").addEventListener("click",openPresentation);
+$("leave-presentation").addEventListener("click",()=>endPresentation());
+document.addEventListener("fullscreenchange",onFullScreen);
+document.addEventListener("webkitfullscreenchange",onFullScreen);
+document.addEventListener("keydown",ev=>{
+ if(presenting&&ev.key==="Escape"){ev.preventDefault();endPresentation();}
+});
+
 $("start").addEventListener("click",()=>mode==="live"||busy?reset():startMic());
 $("demo").addEventListener("click",()=>{
  if(mode==="demo"){reset();return;}

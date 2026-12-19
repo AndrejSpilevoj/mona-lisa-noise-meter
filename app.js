@@ -1,7 +1,38 @@
 "use strict";
 const $=id=>document.getElementById(id), clamp=(n,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
 const canvas=$("portrait"), ctx=canvas.getContext("2d",{willReadFrequently:true});
-const portrait=new Image(); let patches=[];
+const portrait=new Image(), hushPortrait=new Image();
+let patches=[], armLayer=null, lapLayer=null, lastGesture=0;
+const smooth=(a,b,x)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u);};
+function makeLayer(drawMask,blur){
+ const sheet=document.createElement("canvas"),mask=document.createElement("canvas");
+ sheet.width=mask.width=canvas.width;sheet.height=mask.height=canvas.height;
+ const layer=sheet.getContext("2d"),m=mask.getContext("2d");
+ m.filter="blur("+blur+"px)";m.scale(canvas.width/450,canvas.height/680);
+ drawMask(m);m.fill();
+ layer.drawImage(hushPortrait,0,0,sheet.width,sheet.height);
+ layer.globalCompositeOperation="destination-in";layer.drawImage(mask,0,0);
+ return sheet;
+}
+hushPortrait.onload=()=>{
+ armLayer=makeLayer(m=>{
+  m.beginPath();m.moveTo(194,204);
+  m.bezierCurveTo(202,204,202,214,199,230);
+  m.lineTo(195,249);
+  m.bezierCurveTo(201,247,218,254,223,269);
+  m.bezierCurveTo(225,284,211,300,200,311);
+  m.bezierCurveTo(189,327,180,339,171,354);
+  m.bezierCurveTo(160,396,136,455,111,491);
+  m.bezierCurveTo(91,520,46,523,26,500);
+  m.bezierCurveTo(10,481,22,445,34,425);
+  m.bezierCurveTo(54,392,83,359,110,341);
+  m.bezierCurveTo(128,327,141,318,146,304);
+  m.bezierCurveTo(153,277,174,257,178,244);
+  m.bezierCurveTo(185,226,187,207,194,204);m.closePath();
+ },1.3);
+ lapLayer=makeLayer(m=>{m.beginPath();m.ellipse(196,555,149,77,0,0,2*Math.PI);},15);
+};
+hushPortrait.src="mona-lisa-shush.webp";
 const bell=(n,w)=>Math.abs(n)<w?(1+Math.cos(Math.PI*n/w))/2:0;
 portrait.onload=()=>{
  ctx.drawImage(portrait,0,0,canvas.width,canvas.height);
@@ -26,7 +57,9 @@ portrait.onload=()=>{
 };
 portrait.onerror=()=>{$("message").textContent="The portrait could not load. Check that mona-lisa.jpg is next to this page.";};
 portrait.src="mona-lisa.jpg";
-function face(mood){
+function face(mood,gesture=0){
+ if((gesture>0||lastGesture>0)&&portrait.naturalWidth) ctx.drawImage(portrait,0,0,canvas.width,canvas.height);
+ lastGesture=gesture;
  for(const {x,y,w,h,shiftX,shiftY,src,out} of patches){
   const a=src.data,b=out.data;
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
@@ -41,10 +74,54 @@ function face(mood){
   }
   ctx.putImageData(out,x,y);
  }
+ if(gesture<=0||!armLayer)return;
+ const finalBlend=smooth(.82,1,gesture);
+ ctx.save();
+ ctx.globalAlpha=smooth(0,.35,gesture);ctx.drawImage(lapLayer,0,0);
+ const angle=(1-gesture)*1.02;
+ ctx.save();
+ ctx.translate(95,530);ctx.rotate(angle);ctx.translate(-95,-530);
+ ctx.globalAlpha=smooth(0,.25,gesture);ctx.drawImage(armLayer,0,0);
+ ctx.restore();
+ ctx.globalAlpha=finalBlend;ctx.drawImage(hushPortrait,0,0,canvas.width,canvas.height);
+ ctx.restore();
 }
 let mode="idle", ac=null, stream=null, source=null, analyser=null, samples=null;
 let base=-65, calibration=null, level=0, sad=0, noisy=0, quiet=0, engaged=false, rendered=-1;
 let generation=0, busy=false, frameId=0, last=0;
+let hand=0,drawnHand=-1,whispered=false,demoAudio=null;
+function prepareDemoAudio(){
+ const A=window.AudioContext||window.webkitAudioContext;
+ if(!A)return;
+ try{demoAudio=new A();demoAudio.resume().catch(()=>{});}catch{}
+}
+function whisper(){
+ const engine=mode==="demo"?demoAudio:ac;
+ if(!engine||engine.state!=="running"||!armLayer)return;
+ try{
+  const time=engine.currentTime,duration=.78;
+  const buf=engine.createBuffer(1,Math.floor(engine.sampleRate*duration),engine.sampleRate);
+  const a=buf.getChannelData(0);let prev=0;
+  for(let i=0;i<a.length;i++){prev=.34*prev+.66*(Math.random()*2-1);a[i]=prev;}
+  const noise=engine.createBufferSource(), tone=engine.createBiquadFilter(), volume=engine.createGain();
+  noise.buffer=buf;tone.type="bandpass";tone.frequency.value=2750;tone.Q.value=.7;
+  volume.gain.setValueAtTime(0,time);
+  volume.gain.linearRampToValueAtTime(.13,time+.12);
+  volume.gain.exponentialRampToValueAtTime(.0001,time+duration);
+  noise.connect(tone).connect(volume).connect(engine.destination);
+  noise.onended=()=>{noise.disconnect();tone.disconnect();volume.disconnect();};noise.start();
+ }catch{}
+}
+function updateHand(input,dt,armed){
+ const aim=armed?smooth(.52,1,input):0;
+ hand+=(aim-hand)*(1-Math.exp(-dt/.22));
+ if (hand<.004&&aim===0) hand=0;
+ if (hand>.998&&aim===1) hand=1;
+ if(input<.82)whispered=false;
+ const shushing=armed&&input>=.999&&hand>=.92&&Boolean(armLayer);
+ if(shushing&&!whispered){whispered=true;whisper();}
+ return shushing;
+}
 const privacy="Audio stays on this device. Nothing is recorded, uploaded, or stored.";
 function release(){
  cancelAnimationFrame(frameId);
@@ -52,10 +129,11 @@ function release(){
  if(analyser)analyser.disconnect();
  if(stream)for(const track of stream.getTracks())track.stop();
  if(ac&&ac.state!=="closed")ac.close().catch(()=>{});
- ac=stream=source=analyser=samples=null; calibration=null;
+ if(demoAudio&&demoAudio.state!=="closed")demoAudio.close().catch(()=>{});
+ demoAudio=null;ac=stream=source=analyser=samples=null; calibration=null;
 }
 function reset(){
- ++generation; release(); mode="idle"; busy=false; level=sad=noisy=quiet=0; engaged=false;
+ ++generation; release(); mode="idle"; busy=false; level=sad=noisy=quiet=hand=0; engaged=whispered=false;
  $("start").disabled=false;$("start").textContent="Start microphone";
  $("demo").textContent="Try without a mic";$("sim").hidden=$("live").hidden=true;
  $("message").textContent=privacy; paint("Waiting to start");
@@ -64,11 +142,13 @@ function paint(label){
  const n=Math.round(level*100);
  $("fill").style.width=n+"%";$("meter").setAttribute("aria-valuenow",n);
  $("meter").setAttribute("aria-valuetext",label);$("levelLabel").textContent=label;
- if(Math.abs(sad-rendered)>.004 || sad===0&&rendered!==0){face(sad);rendered=sad;}
+ if(Math.abs(sad-rendered)>.004 || sad===0&&rendered!==0 || Math.abs(hand-drawnHand)>.003 || hand!==drawnHand&&(hand===0||hand===1)){
+  face(sad,hand);rendered=sad;drawnHand=hand;
+ }
 }
 function calibrate(){
  calibration={until:performance.now()+10000,values:[],second:null};
- level=sad=noisy=quiet=0; engaged=false;
+ level=sad=noisy=quiet=hand=0; engaged=whispered=false;
 }
 function step(t){
  if(mode==="idle")return;
@@ -81,7 +161,8 @@ function step(t){
   const eased=raw*raw*(3-2*raw);
   sad+=((-.72+1.72*eased)-sad)*ease;
   const mood=raw<.2?"Smiling":raw<.42?"Softer smile":raw<.61?"Neutral":raw<.81?"Starting to frown":"Frowning";
-  paint(mood+" · "+Math.round(raw*100)+"%");
+  const shushing=updateHand(raw,dt,true);
+  paint((shushing?"Shhh…":mood)+" · "+Math.round(raw*100)+"%");
   frameId=requestAnimationFrame(step);return;
  }
  if(mode==="live"&&analyser){
@@ -102,7 +183,8 @@ function step(t){
  if(level>=threshold){noisy+=dt;quiet=0;if(noisy>=3)engaged=true;}
  else {noisy=0;quiet+=dt;if(quiet>=.7)engaged=false;}
  sad=clamp(sad+(engaged&&level>=threshold?dt/2.5:quiet>=.7?-dt/4.5:0));
- paint(sad>.55?"Frowning":engaged?"Smile fading":level>=threshold?"Loud":level>.3?"Busy":"Quiet");
+ const shushing=updateHand(raw,dt,engaged&&level>=threshold);
+ paint(shushing?"Shhh…":sad>.55?"Frowning":engaged?"Smile fading":level>=threshold?"Loud":level>.3?"Busy":"Quiet");
  frameId=requestAnimationFrame(step);
 }
 function tick(){last=performance.now();frameId=requestAnimationFrame(step);}
@@ -144,7 +226,7 @@ async function startMic(device=""){
 $("start").addEventListener("click",()=>mode==="live"||busy?reset():startMic());
 $("demo").addEventListener("click",()=>{
  if(mode==="demo"){reset();return;}
- reset();mode="demo";$("sim").hidden=false;$("demo").textContent="Exit demo";$("message").textContent="Demo mode: move the slider slowly from 0% to 100% and back to see the expression change. The microphone is off.";tick();
+ reset();mode="demo";prepareDemoAudio();$("sim").hidden=false;$("demo").textContent="Exit demo";$("message").textContent="Demo mode: move the slider slowly. She raises her hand as it gets loud and whispers once at 100%. The microphone is off.";tick();
 });
 $("mic").addEventListener("change",()=>startMic($("mic").value));
 $("calibrate").addEventListener("click",calibrate);

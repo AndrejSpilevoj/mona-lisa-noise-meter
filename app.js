@@ -6,7 +6,7 @@ const bell=(n,w)=>Math.abs(n)<w?(1+Math.cos(Math.PI*n/w))/2:0;
 portrait.onload=()=>{
  ctx.drawImage(portrait,0,0,canvas.width,canvas.height);
  for(const [x,y,w,h,warp] of [
-  [177,208,92,55,(x,y)=>11*(bell(x-202,24)+bell(x-247,24))*bell(y-233,25)-3*bell(x-225,22)*bell(y-233,22)],
+  [177,208,94,58,(x,y)=>11*(bell(x-202,24)+bell(x-247,24))*bell(y-233,25)-3*bell(x-225,22)*bell(y-233,22)],
   [180,147,110,41,(x,y)=>-4*bell(x-224,19)*bell(y-166,17)-4*bell(x-244,17)*bell(y-161,14)]
  ]){
   patches.push({x,y,w,h,warp,src:ctx.getImageData(x,y,w,h),out:ctx.createImageData(w,h)});
@@ -59,6 +59,15 @@ function step(t){
  if(mode==="idle")return;
  const dt=clamp((t-last)/1000,0,.1);last=t;
  let raw=+$("slider").value/100;
+ if(mode==="demo"){
+  // Preview every expression directly; the microphone keeps its classroom delay.
+  const ease=1-Math.exp(-dt/.16);
+  level+=(raw-level)*ease;
+  sad+=((-.32+1.56*raw)-sad)*ease;
+  const mood=raw<.2?"Smiling":raw<.42?"Softer smile":raw<.61?"Neutral":raw<.81?"Starting to frown":"Frowning";
+  paint(mood+" · "+Math.round(raw*100)+"%");
+  frameId=requestAnimationFrame(step);return;
+ }
  if(mode==="live"&&analyser){
   analyser.getFloatTimeDomainData(samples);
   let squares=0;for(const sample of samples)squares+=sample*sample;
@@ -119,7 +128,7 @@ async function startMic(device=""){
 $("start").addEventListener("click",()=>mode==="live"||busy?reset():startMic());
 $("demo").addEventListener("click",()=>{
  if(mode==="demo"){reset();return;}
- reset();mode="demo";$("sim").hidden=false;$("demo").textContent="Exit demo";$("message").textContent="Demo mode: hold the slider high for three seconds, then lower it. The microphone is off.";tick();
+ reset();mode="demo";$("sim").hidden=false;$("demo").textContent="Exit demo";$("message").textContent="Demo mode: move the slider slowly from 0% to 100% and back to see the expression change. The microphone is off.";tick();
 });
 $("mic").addEventListener("change",()=>startMic($("mic").value));
 $("calibrate").addEventListener("click",calibrate);

@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id), clamp=(n,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
 const canvas=$("portrait"), ctx=canvas.getContext("2d",{willReadFrequently:true});
 const portrait=new Image(), alternate=new Image();
-let handSprite=null;
+let alternateFailed=false;
 let patches=[], chosen="mona", readyArt=false, layers=null, shownSad=-2, shownGesture=-1;
 const easing=x=>{const u=clamp(x);return u*u*(3-2*u);};
 const quietArt={
@@ -43,16 +43,19 @@ function loadArt(key,writeURL=true){
  canvas.setAttribute("aria-label",art.title+", by "+art.artist);
  $("art-title").textContent=art.title;$("art-artist").textContent=art.artist.toUpperCase();$("art-source").href=art.source;
  document.title=art.title+" · The Listening Gallery";
- $("heading").textContent=chosen==="adam"?"Can you keep the fresco quiet?":"Can you keep her smiling?";
- $("art-intro").textContent=chosen==="adam"?"Watch the two outstretched fingers. They stay still while Adam and God raise their free hands to ask for quiet. The gallery never plays a sound.":"As the room gets louder, her smile fades. Once it’s too loud, she raises her free hand to ask for quiet. The gallery never plays a sound.";
+ $("heading").textContent=chosen==="adam"?"Can you keep them together?":"Can you keep her smiling?";
+ $("art-intro").textContent=chosen==="adam"?"Watch the space between the fingertips. Adam and God drift apart as the room gets louder, then move back toward each other when it gets quiet. The gallery never plays a sound.":"As the room gets louder, her smile fades. Once it’s too loud, she raises her free hand to ask for quiet. The gallery never plays a sound.";
  readyArt=false;patches=[];layers=null;shownSad=-2;shownGesture=-1;
  portrait.src=art.file;
 }
-alternate.onload=()=>{handSprite=makeFrescoHand();if(chosen==="mona"&&readyArt)layers=makeMona();shownGesture=-1;render();};
+alternate.onload=()=>{if(chosen==="mona"&&portrait.complete&&portrait.naturalWidth&&!readyArt)preparePainting();};
+alternate.onerror=()=>{alternateFailed=true;if(chosen==="mona"&&portrait.complete&&portrait.naturalWidth&&!readyArt)preparePainting();};
 alternate.src="mona-lisa-other-hand.webp";
 
 const bell=(n,w)=>Math.abs(n)<w?(1+Math.cos(Math.PI*n/w))/2:0;
-portrait.onload=()=>{
+portrait.onload=preparePainting;
+function preparePainting(){
+ if(chosen==="mona"&&!alternate.naturalWidth&&!alternateFailed)return;
  readyArt=true;
  ctx.drawImage(portrait,0,0,canvas.width,canvas.height);
  if(chosen==="adam"){shownGesture=-1;render();return;}
@@ -102,13 +105,13 @@ function drawArtwork(mood,amount){
  ctx.drawImage(portrait,0,0,canvas.width,canvas.height);
  if(chosen==="mona"){
   face(mood);
-  if(amount<=0||!layers)return;
+  if(!layers)return;
   ctx.drawImage(layers.plate,0,0);
   // One opaque limb on a rotating pivot. No frame or portrait dissolves.
   ctx.save();ctx.translate(380,550);ctx.rotate(-1.48*(1-amount));ctx.scale(.75+.25*amount,.75+.25*amount);ctx.translate(-380,-550);
   ctx.drawImage(layers.moving,0,0);ctx.restore();
   ctx.drawImage(layers.fixed,0,0);
- }else if(amount>0&&handSprite){
+ }else if(amount>0){
   drawAdam(amount);
  }
 }
@@ -120,61 +123,28 @@ function render(){
 }
 function rise(value,dt,armed){
  const limit=+$("threshold").value/100;
- const target=armed?easing((value-limit)/(1-limit)):0;
+ const target=!armed?0:chosen==="adam"?easing(value):easing((value-limit)/(1-limit));
  gesture+=(target-gesture)*(1-Math.exp(-dt/.24));
  if(target===0&&gesture<.003)gesture=0;
  if(target===1&&gesture>.997)gesture=1;
 }
 
-// For the fresco the reaching hands never move. Articulated alternate limbs
-// follow arcs from the two spare elbows, using a painted hand cutout.
-function makeFrescoHand(){
- const out=document.createElement("canvas");out.width=75;out.height=154;
- const g=out.getContext("2d");g.translate(-183,-224);
- g.filter="blur(.6px)";
- g.beginPath();g.moveTo(218,228);g.bezierCurveTo(226,223,227,234,228,243);
- g.bezierCurveTo(232,258,233,272,237,281);g.bezierCurveTo(251,295,250,312,252,333);
- g.bezierCurveTo(252,345,256,355,257,364);g.lineTo(235,375);g.bezierCurveTo(224,370,221,359,211,344);
- g.bezierCurveTo(197,346,180,329,189,304);g.bezierCurveTo(191,288,207,281,220,280);
- g.bezierCurveTo(219,265,215,249,214,238);g.closePath();g.fill();
- g.globalCompositeOperation="source-in";g.filter="none";g.drawImage(alternate,0,0,500,756);return out;
-}
-function coverHand(cx,cy,rx,ry,sx,sy){
- ctx.save();ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);ctx.clip();
- ctx.drawImage(portrait,sx-rx,sy-ry,rx*2,ry*2,cx-rx,cy-ry,rx*2,ry*2);ctx.restore();
-}
-function armSegment(x0,y0,x1,y1,w0,w1,light,shade,edge){
- const dx=x1-x0,dy=y1-y0,n=Math.hypot(dx,dy)||1,nx=dy/n,ny=-dx/n;
- const g=ctx.createLinearGradient(x0+nx*w0,y0+ny*w0,x0-nx*w0,y0-ny*w0);
- g.addColorStop(0,edge);g.addColorStop(.28,light);g.addColorStop(.66,shade);g.addColorStop(1,edge);
- ctx.beginPath();ctx.moveTo(x0+nx*w0,y0+ny*w0);
- ctx.quadraticCurveTo(x0+dx*.53+nx*(w1+3),y0+dy*.53+ny*(w1+3),x1+nx*w1,y1+ny*w1);
- ctx.lineTo(x1-nx*w1,y1-ny*w1);
- ctx.quadraticCurveTo(x0+dx*.55-nx*(w1+1),y0+dy*.55-ny*(w1+1),x0-nx*w0,y0-ny*w0);
- ctx.quadraticCurveTo(x0-dx*.09,y0-dy*.09,x0+nx*w0,y0+ny*w0);ctx.fillStyle=g;ctx.fill();
-}
+// Follow the air between the figures, not a straight cut through a hand or leg.
+const seamAnchors=[[0,443],[100,453],[151,417],[181,392],[195,382],[224,382],[248,399],[306,441],[362,474],[459,497]];
 function drawAdam(t){
- // These two small cutouts replace only the old spare hands; the artwork
- // around the original near-touch in the middle stays on top, unchanged.
- coverHand(29,319,25,24,29,359);
- coverHand(815,127,11,19,850,113);
- const arc=Math.sin(t*Math.PI);
- const ax=38+94*t+18*arc,ay=308-119*t-19*arc;
- const gx=821-247*t-33*arc,gy=130-17*t+42*arc;
- ctx.save();ctx.filter="blur(.7px)";
- armSegment(27,273,ax-3,ay+36,11,7,"#d4ad8e","#aa8166","#8b644f");
- armSegment(700+96*(1-t),111,gx+7,gy+43,13,8,"#c0b9ba","#9f999e","#81787d");
- ctx.restore();
- for(const [x,y,scale,flip,angle] of [
-  [ax,ay,.28+.075*t,false,1.3*(1-t)],
-  [gx,gy,.29+.065*t,true,-1.13*(1-t)]
- ]){
-  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(flip?-scale:scale,scale);
-  if("filter" in ctx)ctx.filter=flip?"saturate(.6) brightness(1.13)":"saturate(.53) brightness(1.25)";
-  ctx.drawImage(handSprite,-35,-5);ctx.restore();
+ const w=canvas.width,h=canvas.height,spread=92*t,scale=(w-spread)/w;
+ let k=0;
+ for(let y=0;y<h;y++){
+  while(k<seamAnchors.length-2&&y>seamAnchors[k+1][0])k++;
+  const [a,x]=seamAnchors[k],[b,next]=seamAnchors[k+1];
+  const seam=Math.round(x+(next-x)*easing((y-a)/(b-a)));
+  const left=seam-2,right=seam+2;
+  const L=Math.round(left*scale),R=Math.round(right*scale+spread);
+  ctx.drawImage(portrait,0,y,left,1,0,y,L,1);
+  // Stretch only the empty plaster strip; the figures move as separate groups.
+  ctx.drawImage(portrait,left,y,right-left,1,L,y,R-L,1);
+  ctx.drawImage(portrait,right,y,w-right,1,R,y,w-R,1);
  }
- // Protect the iconic centre exactly, independently of animated layers.
- ctx.drawImage(portrait,232,174,320,77,232,174,320,77);
 }
 
 const privacy="Audio stays on this device. Nothing is recorded, uploaded, or stored.";
@@ -212,9 +182,9 @@ function step(t){
   level+=(raw-level)*ease;
   const eased=raw*raw*(3-2*raw);
   sad+=((-.72+1.72*eased)-sad)*ease;
-  const mood=chosen==="adam"?(raw>=+$("threshold").value/100?"Too loud":"Quiet"):raw<.2?"Smiling":raw<.42?"Softer smile":raw<.61?"Neutral":raw<.81?"Starting to frown":"Frowning";
+  const mood=chosen==="adam"?(raw>=.91?"Far apart":raw>=.24?"Moving apart":"Together"):raw<.2?"Smiling":raw<.42?"Softer smile":raw<.61?"Neutral":raw<.81?"Starting to frown":"Frowning";
   rise(raw,dt,true);
-  paint((raw===1&&gesture>.92?"Shhh…":mood)+" · "+Math.round(raw*100)+"%");
+  paint((chosen==="mona"&&raw===1&&gesture>.92?"Shhh…":mood)+" · "+Math.round(raw*100)+"%");
   frameId=requestAnimationFrame(step);return;
  }
  if(mode==="live"&&analyser){
@@ -236,7 +206,7 @@ function step(t){
  else {noisy=0;quiet+=dt;if(quiet>=.7)engaged=false;}
  sad=clamp(sad+(engaged&&level>=threshold?dt/2.5:quiet>=.7?-dt/4.5:0));
  rise(raw,dt,engaged&&level>=threshold);
- paint(gesture>.9?"Shhh…":engaged?"Too loud":level>=threshold?"Loud":level>.3?"Busy":"Quiet");
+ paint(chosen==="adam"?(gesture>.86?"Far apart":gesture>.04?"Moving apart":"Together"):gesture>.9?"Shhh…":engaged?"Too loud":level>=threshold?"Loud":level>.3?"Busy":"Quiet");
  frameId=requestAnimationFrame(step);
 }
 function tick(){last=performance.now();frameId=requestAnimationFrame(step);}
@@ -278,7 +248,7 @@ async function startMic(device=""){
 $("start").addEventListener("click",()=>mode==="live"||busy?reset():startMic());
 $("demo").addEventListener("click",()=>{
  if(mode==="demo"){reset();return;}
- reset();mode="demo";$("sim").hidden=false;$("demo").textContent="Exit demo";$("message").textContent="Demo mode: raise the slider above the classroom threshold to see the gesture. Silent, with the microphone off.";tick();
+ reset();mode="demo";$("sim").hidden=false;$("demo").textContent="Exit demo";$("message").textContent="Demo mode: drag the slider to see the painting react. Silent, with the microphone off.";tick();
 });
 $("mic").addEventListener("change",()=>startMic($("mic").value));
 $("calibrate").addEventListener("click",calibrate);
